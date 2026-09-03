@@ -106,11 +106,11 @@ class MetaManagerShared:
             missingTokens = None
             errors = []
 
-            if _hash in self._managers and cache and not validate:
+            if _hash in self._managers and cache:
                 # reuse existing cm
                 managers[_hash] = self._managers[_hash]
                 init = True
-            elif _hash in managers and cache and not validate:
+            elif _hash in managers and cache:
                 # don't add redundant cm
                 init = True
             else:
