@@ -5,9 +5,11 @@
 # This file is part of the jupyter-fs library, distributed under the terms of
 # the Apache License 2.0.  The full license can be found in the LICENSE file.
 #
+import ipaddress
 import json
 import re
 from hashlib import md5
+from urllib.parse import urlsplit
 
 from jupyter_server.base.handlers import APIHandler
 from jupyter_server.services.contents.manager import (
@@ -231,17 +233,46 @@ class MetaManagerHandler(APIHandler):
         self._jupyterfsConfig
 
     def _validate_resource(self, resource):
-        if self.fsconfig.resource_validators:
-            for validator in self.fsconfig.resource_validators:
-                if re.fullmatch(validator, resource["url"]) is not None:
-                    break
-            else:
-                self.log.warning(
-                    "Resource failed validation: %r vs %r",
-                    resource["url"],
-                    self.fsconfig.resource_validators,
-                )
+        if not isinstance(resource, dict) or not isinstance(resource.get("url"), str):
+            self.log.warning("User-supplied resource %r rejected: resource must be a dict with a string URL", resource)
+            return False
+
+        url = resource["url"]
+        if not self.fsconfig.resource_validators:
+            self.log.warning("User-supplied resource %r rejected: no JupyterFs.resource_validators configured", url)
+            return False
+
+        for validator in self.fsconfig.resource_validators:
+            if re.fullmatch(validator, url) is not None:
+                break
+        else:
+            self.log.warning(
+                "Resource failed validation: %r vs %r",
+                url,
+                self.fsconfig.resource_validators,
+            )
+            return False
+
+        try:
+            host = urlsplit(url).hostname
+        except ValueError:
+            return False
+
+        if host:
+            host = host.lower()
+            if host in self.fsconfig.blocked_resource_hosts:
+                self.log.warning("User-supplied resource %r rejected: blocked host %r", url, host)
                 return False
+
+            try:
+                ip = ipaddress.ip_address(host.strip("[]"))
+            except ValueError:
+                ip = None
+
+            if ip is not None and (ip.is_loopback or ip.is_link_local or ip.is_private or ip.is_reserved or ip.is_multicast or ip.is_unspecified):
+                self.log.warning("User-supplied resource %r rejected: blocked IP address %r", url, host)
+                return False
+
         return True
 
     @web.authenticated
@@ -268,6 +299,10 @@ class MetaManagerHandler(APIHandler):
         # will be a list of resource dicts
         body = self.get_json_body()
         options = body["options"]
+
+        for resource in body["resources"]:
+            if not isinstance(resource, dict):
+                raise web.HTTPError(400, f"Resources must be a list of dicts, got: {resource}")
 
         if not self.fsconfig.allow_user_resources:
             if body["resources"]:
