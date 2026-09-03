@@ -41,6 +41,14 @@ class JupyterFs(Configurable):
         help=_i18n("regular expressions to match against resource URLs. At least one must match"),
     )
 
+    allow_user_resource_kwargs = Bool(
+        default_value=False,
+        config=True,
+        help=_i18n(
+            "whether client-configured resources may pass backend 'kwargs' when resource_validators are set. kwargs can override the endpoint of an otherwise allowed URL (e.g. s3 client_kwargs.endpoint_url), so they are rejected by default whenever validators are configured"
+        ),
+    )
+
     surface_init_errors = Bool(
         default_value=False,
         config=True,

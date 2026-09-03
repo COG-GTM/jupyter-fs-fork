@@ -66,13 +66,13 @@ def stdin_prompt(url):
     template = DoubleBraceTemplate(url)
     subs = {}
     for ident in template.get_identifiers():
-        subs[ident] = urllib.parse.quote(getpass(f"Enter value for {ident!r}: "))
+        subs[ident] = urllib.parse.quote(getpass(f"Enter value for {ident!r}: "), safe="")
     return template.safe_substitute(subs)
 
 
 def substituteAsk(resource):
     if "tokenDict" in resource:
-        url = DoubleBraceTemplate(resource["url"]).safe_substitute({k: urllib.parse.quote(v) for k, v in resource.pop("tokenDict").items()})
+        url = DoubleBraceTemplate(resource["url"]).safe_substitute({k: urllib.parse.quote(v, safe="") for k, v in resource.pop("tokenDict").items()})
     else:
         url = resource["url"]
 

@@ -153,6 +153,131 @@ async def test_resource_validators(tmp_path, jp_fetch, jp_server_config, fs):
         {
             "JupyterFs": {
                 "resource_validators": [
+                    r"osfs://.*/test-valid-A.*",
+                    r"local://.*/test-valid-A.*",
+                ]
+            }
+        }
+    ],
+)
+@pytest.mark.parametrize("fs", ["local", "osfs"])
+async def test_resource_validators_substituted_url(tmp_path, jp_fetch, jp_server_config, fs):
+    cc = ContentsClient(jp_fetch)
+    (tmp_path / "test-valid-A").mkdir()
+    (tmp_path / "test-valid-A" / "sub").mkdir()
+    (tmp_path / "escape").mkdir()
+    type = "fsspec" if fs == "local" else None
+    resources = await cc.set_resources(
+        [
+            {
+                "name": "valid",
+                "type": type,
+                "url": f"{fs}://{tmp_path.as_posix()}/test-valid-A/{{{{x}}}}",
+                "auth": "ask",
+                "tokenDict": {"x": "sub"},
+            },
+            {
+                "name": "escape",
+                "type": type,
+                "url": f"{fs}://{tmp_path.as_posix()}/test-valid-A/{{{{x}}}}",
+                "auth": "ask",
+                "tokenDict": {"x": "../../escape"},
+            },
+        ]
+    )
+    names = {r["name"] for r in resources if r["init"]}
+    assert names == {"valid"}
+    assert next(r for r in resources if r["name"] == "valid")["init"] is True
+
+
+@pytest.mark.parametrize("base_config", [base_config, sync_base_config])
+@pytest.mark.parametrize(
+    "our_config",
+    [
+        {
+            "JupyterFs": {
+                "resource_validators": [
+                    r"osfs://.*/test-valid-A/[^/]*",
+                    r"local://.*/test-valid-A/[^/]*",
+                ]
+            }
+        }
+    ],
+)
+@pytest.mark.parametrize("fs", ["local", "osfs"])
+async def test_resource_validators_substituted_env_url(tmp_path, monkeypatch, jp_fetch, jp_server_config, fs):
+    cc = ContentsClient(jp_fetch)
+    (tmp_path / "test-valid-A").mkdir()
+    (tmp_path / "escape").mkdir()
+    monkeypatch.setenv("JFS_TEST_DIR", "../../escape")
+    type = "fsspec" if fs == "local" else None
+    resources = await cc.set_resources(
+        [
+            {
+                "name": "env-escape",
+                "type": type,
+                "url": f"{fs}://{tmp_path.as_posix()}/test-valid-A/{{{{JFS_TEST_DIR}}}}",
+                "auth": "env",
+            }
+        ]
+    )
+    names = {r["name"] for r in resources}
+    assert "env-escape" not in names
+
+
+@pytest.mark.parametrize("base_config", [base_config, sync_base_config])
+@pytest.mark.parametrize(
+    "our_config",
+    [
+        {
+            "JupyterFs": {
+                "resource_validators": [r"osfs://.*", r"local://.*"],
+            }
+        }
+    ],
+)
+@pytest.mark.parametrize("fs", ["local", "osfs"])
+async def test_resource_validators_reject_kwargs(tmp_path, jp_fetch, jp_server_config, fs):
+    cc = ContentsClient(jp_fetch)
+    type = "fsspec" if fs == "local" else None
+    resources = await cc.set_resources(
+        [
+            {"name": "kw", "type": type, "url": f"{fs}://{tmp_path.as_posix()}", "kwargs": {"foo": "bar"}},
+            {"name": "plain", "type": type, "url": f"{fs}://{tmp_path.as_posix()}"},
+        ]
+    )
+    names = {r["name"] for r in resources}
+    assert names == {"plain"}
+
+
+@pytest.mark.parametrize("base_config", [base_config, sync_base_config])
+@pytest.mark.parametrize(
+    "our_config",
+    [
+        {
+            "JupyterFs": {
+                "resource_validators": [r"osfs://.*", r"local://.*"],
+                "allow_user_resource_kwargs": True,
+            }
+        }
+    ],
+)
+@pytest.mark.parametrize("fs", ["local", "osfs"])
+async def test_resource_validators_allow_kwargs(tmp_path, jp_fetch, jp_server_config, fs):
+    cc = ContentsClient(jp_fetch)
+    type = "fsspec" if fs == "local" else None
+    resources = await cc.set_resources([{"name": "kw", "type": type, "url": f"{fs}://{tmp_path.as_posix()}", "kwargs": {"foo": "bar"}}])
+    names = {r["name"] for r in resources}
+    assert "kw" in names
+
+
+@pytest.mark.parametrize("base_config", [base_config, sync_base_config])
+@pytest.mark.parametrize(
+    "our_config",
+    [
+        {
+            "JupyterFs": {
+                "resource_validators": [
                     r"osfs://([^@]*|[^:]*[:][@].*)",  # no auth, or at least no password
                     r"osfs://",  # sanity check that this doesn't change the result
                     r"local://([^@]*|[^:]*[:][@].*)",  # no auth, or at least no password
