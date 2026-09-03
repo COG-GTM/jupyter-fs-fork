@@ -5,7 +5,10 @@
 # This file is part of the jupyter-fs library, distributed under the terms of
 # the Apache License 2.0.  The full license can be found in the LICENSE file.
 
+import json
+
 import pytest
+import tornado.httpclient
 from traitlets.config import Config
 
 from .utils.client import ContentsClient
@@ -77,6 +80,45 @@ async def test_client_creation_disallowed(tmp_path, jp_fetch, jp_server_config, 
     cc = ContentsClient(jp_fetch)
     resources = await cc.set_resources([{"name": "test-2", "url": f"{fs}://{tmp_path.as_posix()}"}])
     assert resources == []
+
+
+@pytest.mark.parametrize("base_config", [base_config, sync_base_config])
+@pytest.mark.parametrize("our_config", [{}])
+@pytest.mark.parametrize("fs", ["local", "osfs"])
+async def test_client_creation_rejected_without_validators(tmp_path, jp_fetch, jp_server_config, fs):
+    cc = ContentsClient(jp_fetch)
+    resources = await cc.set_resources([{"name": "test-2", "url": f"{fs}://{tmp_path.as_posix()}"}])
+    assert resources == []
+
+
+@pytest.mark.parametrize("base_config", [base_config, sync_base_config])
+@pytest.mark.parametrize("our_config", [{"JupyterFs": {"resource_validators": [r".*"]}}])
+async def test_resource_validators_block_internal_hosts(tmp_path, jp_fetch, jp_server_config):
+    cc = ContentsClient(jp_fetch)
+    resources = await cc.set_resources(
+        [
+            {"name": "metadata", "type": "fsspec", "url": "http://169.254.169.254/latest/meta-data/"},
+            {"name": "loopback", "type": "fsspec", "url": "http://127.0.0.1:9/"},
+            {"name": "private", "type": "fsspec", "url": "http://10.0.0.1/"},
+            {"name": "localhost", "type": "fsspec", "url": "http://localhost:9/"},
+            {"name": "gcp", "type": "fsspec", "url": "http://metadata.google.internal/computeMetadata/v1/"},
+            {"name": "v6loop", "type": "fsspec", "url": "http://[::1]/"},
+            {"name": "valid", "type": "fsspec", "url": f"local://{tmp_path.as_posix()}"},
+        ]
+    )
+    assert {r["name"] for r in resources} == {"valid"}
+
+
+@pytest.mark.parametrize("base_config", [base_config, sync_base_config])
+@pytest.mark.parametrize("our_config", [{"JupyterFs": {"resource_validators": [r".*"]}}])
+async def test_resources_must_be_dicts(jp_fetch, jp_server_config):
+    with pytest.raises(tornado.httpclient.HTTPClientError) as exc_info:
+        await jp_fetch(
+            "/jupyterfs/resources",
+            method="POST",
+            body=json.dumps({"options": {}, "resources": ["not-a-dict"]}),
+        )
+    assert exc_info.value.code == 400
 
 
 @pytest.mark.parametrize("base_config", [base_config, sync_base_config])

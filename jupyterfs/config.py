@@ -38,7 +38,18 @@ class JupyterFs(Configurable):
     resource_validators = List(
         config=True,
         trait=Unicode(),
-        help=_i18n("regular expressions to match against resource URLs. At least one must match"),
+        help=_i18n(
+            "regular expressions to match against user-supplied resource URLs. At least one must match. If empty, user-supplied resources are rejected (only server-side `resources` are used)"
+        ),
+    )
+
+    blocked_resource_hosts = List(
+        config=True,
+        trait=Unicode(),
+        default_value=["localhost", "metadata.google.internal", "metadata"],
+        help=_i18n(
+            "hostnames that user-supplied resource URLs may never point at. Literal loopback, link-local, private, reserved and unspecified IP addresses are always rejected"
+        ),
     )
 
     surface_init_errors = Bool(
