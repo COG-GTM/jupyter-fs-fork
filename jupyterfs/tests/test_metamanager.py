@@ -16,7 +16,9 @@ base_config = {
         "jpserver_extensions": {"jupyterfs.extension": True},
         "contents_manager_class": "jupyterfs.metamanager.MetaManager",
     },
-    "JupyterFs": {},
+    "JupyterFs": {
+        "allow_user_resources": True,
+    },
 }
 
 sync_base_config = {
@@ -24,8 +26,12 @@ sync_base_config = {
         "jpserver_extensions": {"jupyterfs.extension": True},
         "contents_manager_class": "jupyterfs.metamanager.SyncMetaManager",
     },
-    "JupyterFs": {},
+    "JupyterFs": {
+        "allow_user_resources": True,
+    },
 }
+
+default_configs = [{key: value for key, value in config.items() if key != "JupyterFs"} for config in (base_config, sync_base_config)]
 
 deny_client_config = {
     "JupyterFs": {
@@ -88,6 +94,52 @@ async def test_client_creation_disallowed_retains_server_config(tmp_path, jp_fet
     resources = await cc.set_resources([{"name": "test-2", "url": f"{fs}://{tmp_path.as_posix()}"}])
     names = set(map(lambda r: r["name"], resources))
     assert names == {"test-server-config"}
+
+
+@pytest.mark.parametrize("base_config", default_configs)
+@pytest.mark.parametrize("our_config", [{"JupyterFs": {}}])
+@pytest.mark.parametrize("fs", ["local", "osfs"])
+async def test_default_config_rejects_user_resources(tmp_path, jp_fetch, jp_server_config, fs):
+    cc = ContentsClient(jp_fetch)
+    resources = await cc.set_resources([{"name": "test-2", "url": f"{fs}://{tmp_path.as_posix()}"}])
+    assert resources == []
+
+
+@pytest.mark.parametrize("base_config", [base_config, sync_base_config])
+@pytest.mark.parametrize(
+    "our_config",
+    [
+        {
+            "JupyterFs": {
+                "allow_user_resources": True,
+                "resource_validators": [],
+            }
+        }
+    ],
+)
+@pytest.mark.parametrize("fs", ["local", "osfs"])
+async def test_allow_user_resources_without_validators_rejects(tmp_path, jp_fetch, jp_server_config, fs):
+    cc = ContentsClient(jp_fetch)
+    resources = await cc.set_resources([{"name": "test-2", "url": f"{fs}://{tmp_path.as_posix()}"}])
+    assert resources == []
+
+
+@pytest.mark.parametrize("base_config", [base_config, sync_base_config])
+@pytest.mark.parametrize(
+    "our_config",
+    [
+        {
+            "JupyterFs": {
+                "allow_user_resources": True,
+                "resource_validators": [r"osfs://.*"],
+            }
+        }
+    ],
+)
+async def test_resource_validators_reject_metadata_url(tmp_path, jp_fetch, jp_server_config):
+    cc = ContentsClient(jp_fetch)
+    resources = await cc.set_resources([{"name": "ssrf", "type": "fsspec", "url": "http://169.254.169.254/latest/meta-data/"}])
+    assert "ssrf" not in {resource["name"] for resource in resources}
 
 
 @pytest.mark.parametrize("base_config", [base_config, sync_base_config])

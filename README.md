@@ -53,9 +53,24 @@ Resources can then be added via the `Settings -> Settings Editor`.
 
 ![](https://raw.githubusercontent.com/jpmorganchase/jupyter-fs/main/docs/img/settings.png)
 
+User-configured resources are disabled by default. To allow them, set
+`allow_user_resources` to `true` and configure one or more
+`resource_validators` in the server configuration. Each validator is a regular
+expression matched with `re.fullmatch` against the resource URL, and at least
+one validator must match each user-supplied resource. If the validator list is
+empty, all user-supplied resources are rejected. For example:
+
+```python
+c.JupyterFs.allow_user_resources = True
+c.JupyterFs.resource_validators = [r"osfs://.*", r"local://.*"]
+```
+
 ## Simple use (no auth/credentials)
 
-Add specifications for additional contents managers in your user settings (in the **Settings** menu under **Advanced Settings Editor** -> **jupyter-fs**). Here's an example config that sets up several new filebrowsers side-by-side:
+After enabling the permitted URL patterns above, add specifications for
+additional contents managers in your user settings (in the **Settings** menu
+under **Advanced Settings Editor** -> **jupyter-fs**). Here's an example config
+that sets up several new filebrowsers side-by-side:
 
 ```json
 {

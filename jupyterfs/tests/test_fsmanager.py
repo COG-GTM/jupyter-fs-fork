@@ -55,6 +55,10 @@ configs = [
             "contents_manager_class": "jupyterfs.metamanager.MetaManager",
         },
         "ContentsManager": {"allow_hidden": True},
+        "JupyterFs": {
+            "allow_user_resources": True,
+            "resource_validators": [r"osfs://.*", r"local://.*"],
+        },
     },
     {
         "ServerApp": {
@@ -62,6 +66,10 @@ configs = [
             "contents_manager_class": "jupyterfs.metamanager.MetaManager",
         },
         "ContentsManager": {"allow_hidden": False},
+        "JupyterFs": {
+            "allow_user_resources": True,
+            "resource_validators": [r"osfs://.*", r"local://.*"],
+        },
     },
 ]
 
