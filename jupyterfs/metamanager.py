@@ -34,6 +34,10 @@ __all__ = (
 )
 
 
+def _url_matches_validators(url, validators):
+    return not validators or any(re.fullmatch(v, url) is not None for v in validators)
+
+
 class MetaManagerShared:
     copy_pat = re.compile(r"\-Copy\d*\.")
 
@@ -66,6 +70,8 @@ class MetaManagerShared:
         managers = dict((("", self._default_root_manager),))
 
         for resource in resources:
+            validate = resource.pop("_validate", False)
+
             # server side resources don't have a default 'auth' key
             if "auth" not in resource or resource["auth"] not in ("ask", "env", "none"):
                 self.log.warning("Resource %r missing 'auth' key, defaulting to 'ask'", resource)
@@ -82,17 +88,29 @@ class MetaManagerShared:
                         self.log.warning("Resource %r has invalid kwargs, defaulting to '{}'", resource)
                         resource["kwargs"] = {}
 
+            if (
+                validate
+                and self._jupyterfsConfig.resource_validators
+                and resource.get("kwargs")
+                and not self._jupyterfsConfig.allow_user_resource_kwargs
+            ):
+                self.log.warning(
+                    "Resource %r has kwargs but user-configured resource kwargs are not allowed when resource validators are set",
+                    resource.get("name"),
+                )
+                continue
+
             # get deterministic hash of PyFilesystem url
             _hash = md5((resource["url"] + resource["type"]).encode("utf-8")).hexdigest()[:8]
             init = False
             missingTokens = None
             errors = []
 
-            if _hash in self._managers and cache:
+            if _hash in self._managers and cache and not validate:
                 # reuse existing cm
                 managers[_hash] = self._managers[_hash]
                 init = True
-            elif _hash in managers and cache:
+            elif _hash in managers and cache and not validate:
                 # don't add redundant cm
                 init = True
             else:
@@ -108,6 +126,16 @@ class MetaManagerShared:
                     _hash = "_NOT_INIT"
                     init = False
                 else:
+                    validators = self._jupyterfsConfig.resource_validators
+                    if validate and not _url_matches_validators(urlSubbed, validators):
+                        self.log.warning(
+                            "Resource %r failed validation after substitution: %r vs %r",
+                            resource.get("name"),
+                            urlSubbed,
+                            validators,
+                        )
+                        continue
+
                     # create new cm
                     default_writable = resource.get("defaultWritable", True)
                     try:
@@ -231,17 +259,13 @@ class MetaManagerHandler(APIHandler):
         self._jupyterfsConfig
 
     def _validate_resource(self, resource):
-        if self.fsconfig.resource_validators:
-            for validator in self.fsconfig.resource_validators:
-                if re.fullmatch(validator, resource["url"]) is not None:
-                    break
-            else:
-                self.log.warning(
-                    "Resource failed validation: %r vs %r",
-                    resource["url"],
-                    self.fsconfig.resource_validators,
-                )
-                return False
+        if not _url_matches_validators(resource["url"], self.fsconfig.resource_validators):
+            self.log.warning(
+                "Resource failed validation: %r vs %r",
+                resource["url"],
+                self.fsconfig.resource_validators,
+            )
+            return False
         return True
 
     @web.authenticated
@@ -275,7 +299,12 @@ class MetaManagerHandler(APIHandler):
             resources = self.fsconfig.resources
         else:
             client_resources = body["resources"]
+            for resource in client_resources:
+                if not isinstance(resource, dict):
+                    raise web.HTTPError(400, f"Resources must be a list of dicts, got: {resource}")
             valid_resources = list(filter(self._validate_resource, client_resources))
+            for resource in valid_resources:
+                resource["_validate"] = True
             if "_addServerside" in options and options["_addServerside"]:
                 resources = list((*self.fsconfig.resources, *valid_resources))
             else:

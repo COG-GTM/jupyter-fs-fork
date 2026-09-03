@@ -58,3 +58,10 @@ def test_ensure_env_validates(any_url_token_env_resource):
         return pytest.xfail(f"tokens are not sufficient, missing: {missing}")
     # simply ensure it doesn't throw:
     parse_fs_url(url)
+
+
+def test_ask_quotes_path_separators():
+    url, missing = substituteAsk({"url": "osfs:///srv/shared/{{x}}", "tokenDict": {"x": "../../etc"}})
+
+    assert url == "osfs:///srv/shared/..%2F..%2Fetc"
+    assert missing == []
