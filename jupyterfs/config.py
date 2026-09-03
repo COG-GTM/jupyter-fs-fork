@@ -35,6 +35,15 @@ class JupyterFs(Configurable):
         help=_i18n("whether to allow users to configure resources via settings"),
     )
 
+    user_env_allowlist = List(
+        config=True,
+        trait=Unicode(),
+        help=_i18n(
+            "names of environment variables that user-configured resources with auth 'env' may reference via '{{VAR}}'. "
+            "Empty (the default) means user resources may not substitute any environment variable; server-side resources are unaffected"
+        ),
+    )
+
     resource_validators = List(
         config=True,
         trait=Unicode(),

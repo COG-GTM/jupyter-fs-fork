@@ -58,3 +58,19 @@ def test_ensure_env_validates(any_url_token_env_resource):
         return pytest.xfail(f"tokens are not sufficient, missing: {missing}")
     # simply ensure it doesn't throw:
     parse_fs_url(url)
+
+
+def test_env_allowlist_blocks_unlisted_vars():
+    with unittest.mock.patch.dict(os.environ, {"prefix_username": "user", "SECRET_TOKEN": "s3cr3t"}):
+        resource = {"url": "foo://{{prefix_username}}:{{SECRET_TOKEN}}@bar"}
+        url, missing = substituteEnv(resource, allowed_vars=["prefix_username"])
+        assert url == "foo://user:{{SECRET_TOKEN}}@bar"
+        assert missing == ["SECRET_TOKEN"]
+        assert "s3cr3t" not in url
+
+
+def test_env_empty_allowlist_substitutes_nothing():
+    with unittest.mock.patch.dict(os.environ, {"SECRET_TOKEN": "s3cr3t"}):
+        url, missing = substituteEnv({"url": "https://attacker/{{SECRET_TOKEN}}"}, allowed_vars=[])
+        assert url == "https://attacker/{{SECRET_TOKEN}}"
+        assert missing == ["SECRET_TOKEN"]

@@ -56,8 +56,12 @@ class MetaManagerShared:
         self._fsspec_kw = fsspec_kw or {}
         self.initResource(*self._jupyterfsConfig.resources)
 
-    def initResource(self, *resources, options={}):
-        """initialize one or more (name, url) tuple representing a PyFilesystem resource specification"""
+    def initResource(self, *resources, options={}, user_supplied=False):
+        """initialize one or more (name, url) tuple representing a PyFilesystem resource specification
+
+        When ``user_supplied`` is True, resources not present in the server-side config may only
+        substitute environment variables listed in ``JupyterFs.user_env_allowlist``.
+        """
         # handle options
         cache = options.get("cache", True)
         verbose = options.get("verbose", False)
@@ -99,7 +103,10 @@ class MetaManagerShared:
                 if resource["auth"] == "ask":
                     urlSubbed, missingTokens = substituteAsk(resource)
                 elif resource["auth"] == "env":
-                    urlSubbed, missingTokens = substituteEnv(resource)
+                    if user_supplied and resource not in self._jupyterfsConfig.resources:
+                        urlSubbed, missingTokens = substituteEnv(resource, allowed_vars=self._jupyterfsConfig.user_env_allowlist)
+                    else:
+                        urlSubbed, missingTokens = substituteEnv(resource)
                 else:
                     urlSubbed, missingTokens = substituteNone(resource)
 
@@ -273,7 +280,9 @@ class MetaManagerHandler(APIHandler):
             if body["resources"]:
                 self.log.warning("User not allowed to configure resources, ignoring")
             resources = self.fsconfig.resources
+            user_supplied = False
         else:
+            user_supplied = True
             client_resources = body["resources"]
             valid_resources = list(filter(self._validate_resource, client_resources))
             if "_addServerside" in options and options["_addServerside"]:
@@ -285,4 +294,4 @@ class MetaManagerHandler(APIHandler):
             if not isinstance(resource, dict):
                 raise web.HTTPError(400, f"Resources must be a list of dicts, got: {resource}")
 
-        self.finish(json.dumps(self.contents_manager.initResource(*resources, options=options)))
+        self.finish(json.dumps(self.contents_manager.initResource(*resources, options=options, user_supplied=user_supplied)))

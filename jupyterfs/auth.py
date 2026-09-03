@@ -80,8 +80,17 @@ def substituteAsk(resource):
     return url, DoubleBraceTemplate(url).tokens()
 
 
-def substituteEnv(resource):
-    url = DoubleBraceTemplate(resource["url"]).safe_substitute(os.environ)
+def substituteEnv(resource, allowed_vars=None):
+    """Substitute '{{VAR}}' tokens in the resource url from the process environment.
+
+    If ``allowed_vars`` is given, only environment variables with those names may be
+    substituted; any other token is left in place and reported as missing.
+    """
+    if allowed_vars is None:
+        mapping = os.environ
+    else:
+        mapping = {k: os.environ[k] for k in allowed_vars if k in os.environ}
+    url = DoubleBraceTemplate(resource["url"]).safe_substitute(mapping)
 
     # return the substituted string and the names of any missing vars
     return url, DoubleBraceTemplate(url).tokens()
