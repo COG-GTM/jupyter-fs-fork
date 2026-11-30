@@ -194,7 +194,12 @@ class FSSpecManager(FileContentsManager):
         if content:
             files = self._fs.ls(path, detail=True, refresh=True)
             model["content"] = [
-                self._base_model(f["name"], info=None if f.get("islink") else f) for f in files if self.allow_hidden or not self.is_hidden(f["name"])
+                self._base_model(
+                    f["name"],
+                    info=None if (f.get("islink") or (f.get("type") == "file" and f.get("size") is None)) else f,
+                )
+                for f in files
+                if self.allow_hidden or not self.is_hidden(f["name"])
             ]
             model["format"] = "json"
         return model

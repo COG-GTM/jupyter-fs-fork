@@ -93,6 +93,22 @@ class TestFSSpecManager:
         assert by_name["link_to_dir"]["type"] == "directory"
         assert "size" not in by_name["link_to_dir"]
 
+    def test_dir_listing_resolves_none_file_size_via_info(self, tmp_path, monkeypatch):
+        sub = tmp_path / "refs"
+        sub.mkdir()
+        target = sub / "ref.txt"
+        target.write_text("0123456789")
+        mgr = FSSpecManager(f"file://{tmp_path}")
+
+        monkeypatch.setattr(
+            mgr._fs,
+            "ls",
+            lambda path, detail=True, refresh=True: [{"name": str(target), "type": "file", "size": None}],
+        )
+
+        model = mgr.get("refs", content=True)
+        assert model["content"][0]["size"] == 10
+
     def test_file_get_returns_content(self, tmp_path):
         (tmp_path / "sample.txt").write_text("content")
         mgr = FSSpecManager(f"file://{tmp_path}")
