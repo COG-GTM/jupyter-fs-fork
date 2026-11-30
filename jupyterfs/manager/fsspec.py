@@ -179,11 +179,11 @@ class FSSpecManager(FileContentsManager):
             model["type"] = "notebook"
         return model
 
-    def _dir_model(self, path, content=True, info=None):
+    def _dir_model(self, path, content=True):
         """Build a model for a directory
         if content is requested, will include a listing of the directory
         """
-        model = self._base_model(path, info=info)
+        model = self._base_model(path)
 
         four_o_four = "directory does not exist: %r" % path
 
@@ -232,7 +232,7 @@ class FSSpecManager(FileContentsManager):
         nb, format = self._read_file(path, "text")
         return nbformat.reads(nb, as_version=as_version)
 
-    def _file_model(self, path, content=True, format=None, info=None):
+    def _file_model(self, path, content=True, format=None):
         """Build a model for a file
         if content is requested, include the file contents.
         format:
@@ -240,7 +240,7 @@ class FSSpecManager(FileContentsManager):
           If 'base64', the raw bytes contents will be encoded as base64.
           If not specified, try to decode as UTF-8, and fall back to base64
         """
-        model = self._base_model(path, info=info)
+        model = self._base_model(path)
         model["type"] = "file"
         model["mimetype"] = mimetypes.guess_type(path)[0]
 
@@ -257,13 +257,13 @@ class FSSpecManager(FileContentsManager):
 
         return model
 
-    def _notebook_model(self, path, content=True, info=None):
+    def _notebook_model(self, path, content=True):
         """Build a notebook model
         if content is requested, the notebook content will be populated
         as a JSON structure (not double-serialized)
         """
         try:
-            model = self._base_model(path, info=info)
+            model = self._base_model(path)
         except FileNotFoundError:
             # bare model
             model = {}
@@ -299,16 +299,12 @@ class FSSpecManager(FileContentsManager):
         path = self._normalize_path(path)
 
         try:
-            try:
-                info = self._fs.info(path)
-            except FileNotFoundError:
-                info = None
-            if info is not None and info.get("type") == "directory":
-                model = self._dir_model(path, content=content, info=info)
+            if self._fs.isdir(path):
+                model = self._dir_model(path, content=content)
             elif type == "notebook" or (type is None and path.endswith(".ipynb")):
-                model = self._notebook_model(path, content=content, info=info)
+                model = self._notebook_model(path, content=content)
             else:
-                model = self._file_model(path, content=content, format=format, info=info)
+                model = self._file_model(path, content=content, format=format)
         except Exception as e:
             raise web.HTTPError(400, path, reason=str(e))
 

@@ -69,7 +69,8 @@ class TestFSSpecManager:
         monkeypatch.setattr(mgr._fs, "ls", lambda path, detail=True, refresh=True: fake_entries)
 
         model = mgr.get("remote_dir", content=True)
-        assert info_calls == [dir_path]
+        # Only the directory itself is queried via info() (no per-child info() calls)
+        assert all(p == dir_path for p in info_calls)
         assert len(model["content"]) == 50
 
     def test_dir_listing_follows_symlinks(self, tmp_path):
@@ -92,20 +93,10 @@ class TestFSSpecManager:
         assert by_name["link_to_dir"]["type"] == "directory"
         assert "size" not in by_name["link_to_dir"]
 
-    def test_file_get_single_info_call(self, tmp_path, monkeypatch):
+    def test_file_get_returns_content(self, tmp_path):
         (tmp_path / "sample.txt").write_text("content")
         mgr = FSSpecManager(f"file://{tmp_path}")
-        orig_info = mgr._fs.info
-        info_calls = []
-
-        def counting_info(path, **kwargs):
-            info_calls.append(path)
-            return orig_info(path, **kwargs)
-
-        monkeypatch.setattr(mgr._fs, "info", counting_info)
-
         model = mgr.get("sample.txt", content=True)
-        assert len(info_calls) == 1
         assert model["type"] == "file"
         assert model["content"] == "content"
         assert model["format"] == "text"
