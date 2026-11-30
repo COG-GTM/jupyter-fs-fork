@@ -113,15 +113,7 @@ class FSSpecManager(FileContentsManager):
             hidden (bool): Whether the path exists and is hidden.
         """
         path = self._normalize_path(path)
-        ppath = PurePosixPath(path)
-        # Path checks are quick, so we do it first to avoid unnecessary stat calls
-        if any(part.startswith(".") for part in ppath.parts):
-            return True
-        while ppath.parents:
-            if self._is_path_hidden(str(path)):
-                return True
-            ppath = ppath.parent
-        return False
+        return any(part.startswith(".") and part != "." for part in path.split("/"))
 
     def file_exists(self, path):
         """Returns True if the file exists, else returns False.
@@ -153,13 +145,16 @@ class FSSpecManager(FileContentsManager):
         path = self._normalize_path(path)
         return self._fs.exists(path)
 
-    def _base_model(self, path):
+    def _base_model(self, path, info=None):
         """Build the common base of a contents model"""
 
-        try:
-            model = self._fs.info(path).copy()
-        except FileNotFoundError:
-            model = {"type": "file", "size": 0}
+        if info is not None:
+            model = info.copy()
+        else:
+            try:
+                model = self._fs.info(path).copy()
+            except FileNotFoundError:
+                model = {"type": "file", "size": 0}
         model["name"] = path.rstrip("/").rsplit("/", 1)[-1]
         model["path"] = path.replace(self.root, "", 1)
         if "LastModified" in model:
@@ -184,11 +179,11 @@ class FSSpecManager(FileContentsManager):
             model["type"] = "notebook"
         return model
 
-    def _dir_model(self, path, content=True):
+    def _dir_model(self, path, content=True, info=None):
         """Build a model for a directory
         if content is requested, will include a listing of the directory
         """
-        model = self._base_model(path)
+        model = self._base_model(path, info=info)
 
         four_o_four = "directory does not exist: %r" % path
 
@@ -198,7 +193,9 @@ class FSSpecManager(FileContentsManager):
 
         if content:
             files = self._fs.ls(path, detail=True, refresh=True)
-            model["content"] = [self._base_model(f["name"]) for f in files if self.allow_hidden or not self.is_hidden(f["name"])]
+            model["content"] = [
+                self._base_model(f["name"], info=None if f.get("islink") else f) for f in files if self.allow_hidden or not self.is_hidden(f["name"])
+            ]
             model["format"] = "json"
         return model
 
@@ -235,7 +232,7 @@ class FSSpecManager(FileContentsManager):
         nb, format = self._read_file(path, "text")
         return nbformat.reads(nb, as_version=as_version)
 
-    def _file_model(self, path, content=True, format=None):
+    def _file_model(self, path, content=True, format=None, info=None):
         """Build a model for a file
         if content is requested, include the file contents.
         format:
@@ -243,7 +240,7 @@ class FSSpecManager(FileContentsManager):
           If 'base64', the raw bytes contents will be encoded as base64.
           If not specified, try to decode as UTF-8, and fall back to base64
         """
-        model = self._base_model(path)
+        model = self._base_model(path, info=info)
         model["type"] = "file"
         model["mimetype"] = mimetypes.guess_type(path)[0]
 
@@ -260,13 +257,13 @@ class FSSpecManager(FileContentsManager):
 
         return model
 
-    def _notebook_model(self, path, content=True):
+    def _notebook_model(self, path, content=True, info=None):
         """Build a notebook model
         if content is requested, the notebook content will be populated
         as a JSON structure (not double-serialized)
         """
         try:
-            model = self._base_model(path)
+            model = self._base_model(path, info=info)
         except FileNotFoundError:
             # bare model
             model = {}
@@ -302,12 +299,16 @@ class FSSpecManager(FileContentsManager):
         path = self._normalize_path(path)
 
         try:
-            if self._fs.isdir(path):
-                model = self._dir_model(path, content=content)
+            try:
+                info = self._fs.info(path)
+            except FileNotFoundError:
+                info = None
+            if info is not None and info.get("type") == "directory":
+                model = self._dir_model(path, content=content, info=info)
             elif type == "notebook" or (type is None and path.endswith(".ipynb")):
-                model = self._notebook_model(path, content=content)
+                model = self._notebook_model(path, content=content, info=info)
             else:
-                model = self._file_model(path, content=content, format=format)
+                model = self._file_model(path, content=content, format=format, info=info)
         except Exception as e:
             raise web.HTTPError(400, path, reason=str(e))
 
