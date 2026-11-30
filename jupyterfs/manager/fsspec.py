@@ -113,15 +113,7 @@ class FSSpecManager(FileContentsManager):
             hidden (bool): Whether the path exists and is hidden.
         """
         path = self._normalize_path(path)
-        ppath = PurePosixPath(path)
-        # Path checks are quick, so we do it first to avoid unnecessary stat calls
-        if any(part.startswith(".") for part in ppath.parts):
-            return True
-        while ppath.parents:
-            if self._is_path_hidden(str(path)):
-                return True
-            ppath = ppath.parent
-        return False
+        return any(part.startswith(".") and part != "." for part in path.split("/"))
 
     def file_exists(self, path):
         """Returns True if the file exists, else returns False.
@@ -153,13 +145,17 @@ class FSSpecManager(FileContentsManager):
         path = self._normalize_path(path)
         return self._fs.exists(path)
 
-    def _base_model(self, path):
+    def _base_model(self, path, info=None):
         """Build the common base of a contents model"""
 
-        try:
-            model = self._fs.info(path).copy()
-        except FileNotFoundError:
-            model = {"type": "file", "size": 0}
+        if info is not None:
+            model = info.copy()
+            model.pop("Owner", None)
+        else:
+            try:
+                model = self._fs.info(path).copy()
+            except FileNotFoundError:
+                model = {"type": "file", "size": 0}
         model["name"] = path.rstrip("/").rsplit("/", 1)[-1]
         model["path"] = path.replace(self.root, "", 1)
         if "LastModified" in model:
@@ -198,7 +194,14 @@ class FSSpecManager(FileContentsManager):
 
         if content:
             files = self._fs.ls(path, detail=True, refresh=True)
-            model["content"] = [self._base_model(f["name"]) for f in files if self.allow_hidden or not self.is_hidden(f["name"])]
+            model["content"] = [
+                self._base_model(
+                    f["name"],
+                    info=None if (f.get("islink") or (f.get("type") == "file" and f.get("size") is None)) else f,
+                )
+                for f in files
+                if self.allow_hidden or not self.is_hidden(f["name"])
+            ]
             model["format"] = "json"
         return model
 
