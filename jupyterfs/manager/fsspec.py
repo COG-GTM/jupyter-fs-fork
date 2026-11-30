@@ -150,6 +150,7 @@ class FSSpecManager(FileContentsManager):
 
         if info is not None:
             model = info.copy()
+            model.pop("Owner", None)
         else:
             try:
                 model = self._fs.info(path).copy()

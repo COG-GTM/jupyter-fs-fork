@@ -109,6 +109,27 @@ class TestFSSpecManager:
         model = mgr.get("refs", content=True)
         assert model["content"][0]["size"] == 10
 
+    def test_dir_listing_strips_s3_owner_metadata(self, tmp_path, monkeypatch):
+        sub = tmp_path / "s3dir"
+        sub.mkdir()
+        mgr = FSSpecManager(f"file://{tmp_path}")
+
+        monkeypatch.setattr(
+            mgr._fs,
+            "ls",
+            lambda path, detail=True, refresh=True: [
+                {
+                    "name": f"{sub}/obj.txt",
+                    "type": "file",
+                    "size": 42,
+                    "Owner": {"DisplayName": "acct", "ID": "aws-canonical-id-123"},
+                }
+            ],
+        )
+
+        model = mgr.get("s3dir", content=True)
+        assert "Owner" not in model["content"][0]
+
     def test_file_get_returns_content(self, tmp_path):
         (tmp_path / "sample.txt").write_text("content")
         mgr = FSSpecManager(f"file://{tmp_path}")
