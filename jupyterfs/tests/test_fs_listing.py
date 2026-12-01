@@ -9,7 +9,6 @@ import os
 import stat
 
 import pytest
-from fs.info import Info
 
 from jupyterfs.manager import FSManager
 
@@ -44,7 +43,7 @@ def test_osfs_listing_skips_access_namespace(tmp_path):
     assert calls and all("access" not in ns for ns in calls)
     entries = {e["name"]: e for e in model["content"]}
     assert set(entries) == {"rw.txt", "ro.txt"}
-    if os.geteuid() != 0:
+    if getattr(os, "geteuid", lambda: 1)() != 0:
         assert entries["ro.txt"]["writable"] is False
     assert entries["rw.txt"]["writable"] is True
 
@@ -66,24 +65,21 @@ def test_memfs_listing_keeps_access_namespace():
     assert entry["writable"] is manager._default_writable
 
 
-@pytest.mark.parametrize("perms,writable", [(["u_r", "u_w"], True), (["u_r"], False)])
-def test_base_model_fetches_access_when_missing(monkeypatch, perms, writable):
-    manager = FSManager.create("mem://")
-    fs_instance = manager._pyfilesystem_instance
-    fs_instance.writetext("a.txt", "x")
-    info = fs_instance.getinfo("a.txt", namespaces=("basic", "details"))
+def test_osfs_listing_survives_syspath_errors(tmp_path, monkeypatch):
+    (tmp_path / "d").mkdir()
+    (tmp_path / "d" / "a.txt").write_text("x")
+    manager = FSManager.create(f"osfs://{tmp_path}")
 
-    requested = []
+    def hassyspath(path):
+        raise OSError("boom")
 
-    def getinfo(path, namespaces=None):
-        requested.append(tuple(namespaces or ()))
-        return Info({"basic": {"name": "a.txt", "is_dir": False}, "access": {"permissions": perms}})
+    monkeypatch.setattr(manager._pyfilesystem_instance, "hassyspath", hassyspath)
+    calls = []
+    _spy_scandir(manager, calls)
+    model = manager.get("d")
 
-    monkeypatch.setattr(fs_instance, "getinfo", getinfo)
-    model = manager._base_model("a.txt", info)
-
-    assert requested == [("access",)]
-    assert model["writable"] is writable
+    assert calls and all("access" in ns for ns in calls)
+    assert [e["name"] for e in model["content"]] == ["a.txt"]
 
 
 @pytest.mark.parametrize(

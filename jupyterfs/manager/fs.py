@@ -245,13 +245,19 @@ class FSManager(FileContentsManager):
         """
         return self._pyfilesystem_instance.exists(path)
 
+    def _has_syspath(self, path):
+        try:
+            return self._pyfilesystem_instance.hassyspath(path)
+        except Exception:
+            return False
+
     def _base_model(self, path, info):
         """
         Build the common base of a contents model
 
         info (<Info>): FS Info object for file/dir at path -- used for values and reduces needed network calls
         """
-        from fs.errors import FSError, MissingInfoNamespace, NoSysPath, PermissionDenied
+        from fs.errors import MissingInfoNamespace, NoSysPath, PermissionDenied
 
         try:
             # size of file
@@ -293,10 +299,8 @@ class FSManager(FileContentsManager):
         except NoSysPath:
             try:
                 # Fall back on "u_w" check, even if we don't know if our user == owner...
-                if not info.has_namespace("access"):
-                    info = self._pyfilesystem_instance.getinfo(path, namespaces=("access",))
                 model["writable"] = info.permissions.check("u_w")
-            except (MissingInfoNamespace, AttributeError, FSError):
+            except (MissingInfoNamespace, AttributeError):
                 # use default if access namespace is missing
                 model["writable"] = self._default_writable
         except (OSError, PermissionDenied):
@@ -330,7 +334,7 @@ class FSManager(FileContentsManager):
 
             # "access" (owner/group name lookups per entry) is only read when an entry has no syspath
             namespaces = ("basic", "details", "stat")
-            if not self._pyfilesystem_instance.hassyspath(path):
+            if not self._has_syspath(path):
                 namespaces += ("access",)
             for dir_entry in self._pyfilesystem_instance.scandir(path, namespaces=namespaces):
                 try:
@@ -446,7 +450,8 @@ class FSManager(FileContentsManager):
             format (str):
                 The requested format for file contents. 'text' or 'base64'. Ignored if this returns a notebook or directory model.
             info (fs Info object):
-                Optional FS Info. If present, it needs to include the following namespaces: "basic", "stat", "access", "details".
+                Optional FS Info. If present, it needs to include the following namespaces: "basic", "stat", "details",
+                and "access" when the path has no syspath.
                 Including it can avoid extraneous networkcalls.
         Returns
             model (dict): the contents model. If content=True, returns the contents of the file or directory as well.
