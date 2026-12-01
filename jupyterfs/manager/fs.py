@@ -245,14 +245,6 @@ class FSManager(FileContentsManager):
         """
         return self._pyfilesystem_instance.exists(path)
 
-    def _has_syspath(self, path):
-        from fs.errors import FSError
-
-        try:
-            return self._pyfilesystem_instance.hassyspath(path)
-        except (FSError, OSError):
-            return False
-
     def _base_model(self, path, info):
         """
         Build the common base of a contents model
@@ -318,6 +310,7 @@ class FSManager(FileContentsManager):
         info (<Info>): FS Info object for file/dir at path
         """
         from fs.errors import PermissionDenied
+        from fs.osfs import OSFS
 
         four_o_four = "directory does not exist: %r" % path
 
@@ -334,21 +327,18 @@ class FSManager(FileContentsManager):
         if content:
             model["content"] = contents = []
 
-            # "access" (owner/group name lookups per entry) is only read when an entry has no syspath
+            # "access" (per-entry owner/group lookups) is only read for entries without a syspath; only a
+            # plain OSFS guarantees every entry has one (MultiFS/MountFS may mix in remote layers)
             namespaces = ("basic", "details", "stat")
-            if not self._has_syspath(path):
+            if not isinstance(self._pyfilesystem_instance, OSFS):
                 namespaces += ("access",)
             for dir_entry in self._pyfilesystem_instance.scandir(path, namespaces=namespaces):
                 try:
                     if self.should_list(dir_entry.name):
                         if self.allow_hidden or not self._is_path_hidden(dir_entry.make_path(path), dir_entry):
-                            entry_path = "%s/%s" % (path, dir_entry.name)
-                            if "access" not in namespaces and not self._has_syspath(entry_path):
-                                # e.g. a remote layer of a MultiFS under a local dir
-                                dir_entry = self._pyfilesystem_instance.getinfo(entry_path, namespaces=("basic", "details", "stat", "access"))
                             contents.append(
                                 self.get(
-                                    path=entry_path,
+                                    path="%s/%s" % (path, dir_entry.name),
                                     content=False,
                                     info=dir_entry,
                                 )
@@ -457,7 +447,7 @@ class FSManager(FileContentsManager):
                 The requested format for file contents. 'text' or 'base64'. Ignored if this returns a notebook or directory model.
             info (fs Info object):
                 Optional FS Info. If present, it needs to include the following namespaces: "basic", "stat", "details",
-                and "access" when the path has no syspath.
+                and "access" unless the filesystem is an OSFS.
                 Including it can avoid extraneous networkcalls.
         Returns
             model (dict): the contents model. If content=True, returns the contents of the file or directory as well.
