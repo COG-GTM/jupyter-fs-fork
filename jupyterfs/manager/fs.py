@@ -214,11 +214,9 @@ class FSManager(FileContentsManager):
         # Path checks are quick, so we do it first to avoid unnecessary stat calls
         if any(part.startswith(".") for part in ppath.parts):
             return True
-        while ppath.parents:
-            if self._is_path_hidden(str(path), info):
-                return True
-            ppath = ppath.parent
-        return False
+        if not ppath.parents:
+            return False
+        return self._is_path_hidden(str(path), info)
 
     def file_exists(self, path):
         """Returns True if the file exists, else returns False.
@@ -312,6 +310,7 @@ class FSManager(FileContentsManager):
         info (<Info>): FS Info object for file/dir at path
         """
         from fs.errors import PermissionDenied
+        from fs.osfs import OSFS
 
         four_o_four = "directory does not exist: %r" % path
 
@@ -328,7 +327,12 @@ class FSManager(FileContentsManager):
         if content:
             model["content"] = contents = []
 
-            for dir_entry in self._pyfilesystem_instance.scandir(path, namespaces=("basic", "access", "details", "stat")):
+            # "access" (per-entry owner/group lookups) is only read for entries without a syspath; only a
+            # plain OSFS guarantees every entry has one (MultiFS/MountFS may mix in remote layers)
+            namespaces = ("basic", "details", "stat")
+            if not isinstance(self._pyfilesystem_instance, OSFS):
+                namespaces += ("access",)
+            for dir_entry in self._pyfilesystem_instance.scandir(path, namespaces=namespaces):
                 try:
                     if self.should_list(dir_entry.name):
                         if self.allow_hidden or not self._is_path_hidden(dir_entry.make_path(path), dir_entry):
@@ -442,7 +446,8 @@ class FSManager(FileContentsManager):
             format (str):
                 The requested format for file contents. 'text' or 'base64'. Ignored if this returns a notebook or directory model.
             info (fs Info object):
-                Optional FS Info. If present, it needs to include the following namespaces: "basic", "stat", "access", "details".
+                Optional FS Info. If present, it needs to include the following namespaces: "basic", "stat", "details",
+                and "access" unless the filesystem is an OSFS.
                 Including it can avoid extraneous networkcalls.
         Returns
             model (dict): the contents model. If content=True, returns the contents of the file or directory as well.
