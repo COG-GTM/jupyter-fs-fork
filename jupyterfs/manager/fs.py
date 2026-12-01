@@ -214,11 +214,7 @@ class FSManager(FileContentsManager):
         # Path checks are quick, so we do it first to avoid unnecessary stat calls
         if any(part.startswith(".") for part in ppath.parts):
             return True
-        while ppath.parents:
-            if self._is_path_hidden(str(path), info):
-                return True
-            ppath = ppath.parent
-        return False
+        return self._is_path_hidden(str(path), info)
 
     def file_exists(self, path):
         """Returns True if the file exists, else returns False.
@@ -253,7 +249,7 @@ class FSManager(FileContentsManager):
 
         info (<Info>): FS Info object for file/dir at path -- used for values and reduces needed network calls
         """
-        from fs.errors import MissingInfoNamespace, NoSysPath, PermissionDenied
+        from fs.errors import FSError, MissingInfoNamespace, NoSysPath, PermissionDenied
 
         try:
             # size of file
@@ -295,8 +291,10 @@ class FSManager(FileContentsManager):
         except NoSysPath:
             try:
                 # Fall back on "u_w" check, even if we don't know if our user == owner...
+                if not info.has_namespace("access"):
+                    info = self._pyfilesystem_instance.getinfo(path, namespaces=("access",))
                 model["writable"] = info.permissions.check("u_w")
-            except (MissingInfoNamespace, AttributeError):
+            except (MissingInfoNamespace, AttributeError, FSError):
                 # use default if access namespace is missing
                 model["writable"] = self._default_writable
         except (OSError, PermissionDenied):
@@ -328,7 +326,11 @@ class FSManager(FileContentsManager):
         if content:
             model["content"] = contents = []
 
-            for dir_entry in self._pyfilesystem_instance.scandir(path, namespaces=("basic", "access", "details", "stat")):
+            # "access" (owner/group name lookups per entry) is only read when an entry has no syspath
+            namespaces = ("basic", "details", "stat")
+            if not self._pyfilesystem_instance.hassyspath(path):
+                namespaces += ("access",)
+            for dir_entry in self._pyfilesystem_instance.scandir(path, namespaces=namespaces):
                 try:
                     if self.should_list(dir_entry.name):
                         if self.allow_hidden or not self._is_path_hidden(dir_entry.make_path(path), dir_entry):
