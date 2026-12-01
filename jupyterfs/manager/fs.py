@@ -246,9 +246,11 @@ class FSManager(FileContentsManager):
         return self._pyfilesystem_instance.exists(path)
 
     def _has_syspath(self, path):
+        from fs.errors import FSError
+
         try:
             return self._pyfilesystem_instance.hassyspath(path)
-        except Exception:
+        except (FSError, OSError):
             return False
 
     def _base_model(self, path, info):
