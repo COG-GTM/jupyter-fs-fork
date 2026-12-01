@@ -214,6 +214,8 @@ class FSManager(FileContentsManager):
         # Path checks are quick, so we do it first to avoid unnecessary stat calls
         if any(part.startswith(".") for part in ppath.parts):
             return True
+        if not ppath.parents:
+            return False
         return self._is_path_hidden(str(path), info)
 
     def file_exists(self, path):
