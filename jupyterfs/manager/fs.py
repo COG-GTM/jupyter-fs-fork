@@ -342,9 +342,13 @@ class FSManager(FileContentsManager):
                 try:
                     if self.should_list(dir_entry.name):
                         if self.allow_hidden or not self._is_path_hidden(dir_entry.make_path(path), dir_entry):
+                            entry_path = "%s/%s" % (path, dir_entry.name)
+                            if "access" not in namespaces and not self._has_syspath(entry_path):
+                                # e.g. a remote layer of a MultiFS under a local dir
+                                dir_entry = self._pyfilesystem_instance.getinfo(entry_path, namespaces=("basic", "details", "stat", "access"))
                             contents.append(
                                 self.get(
-                                    path="%s/%s" % (path, dir_entry.name),
+                                    path=entry_path,
                                     content=False,
                                     info=dir_entry,
                                 )

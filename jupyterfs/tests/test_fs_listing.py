@@ -82,6 +82,32 @@ def test_osfs_listing_survives_syspath_errors(tmp_path, monkeypatch):
     assert [e["name"] for e in model["content"]] == ["a.txt"]
 
 
+def test_listing_fetches_access_for_entries_without_syspath(tmp_path, monkeypatch):
+    (tmp_path / "d").mkdir()
+    (tmp_path / "d" / "local.txt").write_text("x")
+    (tmp_path / "d" / "remote.txt").write_text("x")
+    manager = FSManager.create(f"osfs://{tmp_path}")
+    fs_instance = manager._pyfilesystem_instance
+    real_hassyspath = fs_instance.hassyspath
+    real_getinfo = fs_instance.getinfo
+    fetched = []
+
+    def hassyspath(path):
+        return not path.endswith("remote.txt") and real_hassyspath(path)
+
+    def getinfo(path, namespaces=None):
+        if path.endswith("remote.txt"):
+            fetched.append(tuple(namespaces or ()))
+        return real_getinfo(path, namespaces=namespaces)
+
+    monkeypatch.setattr(fs_instance, "hassyspath", hassyspath)
+    monkeypatch.setattr(fs_instance, "getinfo", getinfo)
+    model = manager.get("d")
+
+    assert fetched and "access" in fetched[0]
+    assert sorted(e["name"] for e in model["content"]) == ["local.txt", "remote.txt"]
+
+
 @pytest.mark.parametrize(
     "path,hidden",
     [("", False), ("d", False), ("d/a.txt", False), (".d/a.txt", True), ("d/.a.txt", True)],
