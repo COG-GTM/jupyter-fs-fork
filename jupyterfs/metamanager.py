@@ -237,11 +237,7 @@ class MetaManagerHandler(APIHandler):
         for validator in self.fsconfig.resource_validators:
             if re.fullmatch(validator, resource["url"]) is not None:
                 return True
-        self.log.warning(
-            "Resource failed validation: %r vs %r",
-            resource["url"],
-            self.fsconfig.resource_validators,
-        )
+        self.log.warning("User resource failed validation against %r", self.fsconfig.resource_validators)
         return False
 
     @web.authenticated
