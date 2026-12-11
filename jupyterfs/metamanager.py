@@ -295,6 +295,8 @@ class MetaManagerHandler(APIHandler):
                             **admin_resource,
                             **({"name": resource["name"]} if "name" in resource else {}),
                         }
+                        if resource["auth"] != "ask":
+                            resource.pop("tokenDict", None)
                 client_resources.append(resource)
             valid_resources = list(filter(self._validate_resource, client_resources))
             if "_addServerside" in options and options["_addServerside"]:
