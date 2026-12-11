@@ -277,7 +277,8 @@ class MetaManagerHandler(APIHandler):
             # auth modes are only honored from admin config, since "env"
             # substitutes server environment variables into the url. A client
             # resource matching an admin resource gets the admin definition
-            # (including its kwargs); any other client resource uses "ask".
+            # (including its kwargs) under its own name; any other client
+            # resource uses "ask".
             admin_resources = {(r["url"], r["type"] if r.get("type") in ("pyfs", "fsspec") else "fsspec"): r for r in self.fsconfig.resources}
             client_resources = []
             for resource in body["resources"]:
@@ -287,7 +288,13 @@ class MetaManagerHandler(APIHandler):
                     if admin_resource is None:
                         resource = {**resource, "auth": "ask"}
                     else:
-                        resource = {**resource, "auth": "ask", "kwargs": {}, **admin_resource}
+                        resource = {
+                            **resource,
+                            "auth": "ask",
+                            "kwargs": {},
+                            **admin_resource,
+                            **({"name": resource["name"]} if "name" in resource else {}),
+                        }
                 client_resources.append(resource)
             valid_resources = list(filter(self._validate_resource, client_resources))
             if "_addServerside" in options and options["_addServerside"]:

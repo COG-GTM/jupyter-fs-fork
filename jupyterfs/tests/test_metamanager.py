@@ -219,7 +219,7 @@ async def test_admin_env_auth_honored(tmp_path, jp_fetch, jp_server_config, fs, 
         client_resource["type"] = client_type
     resources = await cc.set_resources([client_resource])
     assert len(resources) == 1
-    assert resources[0]["name"] == "admin-env"
+    assert resources[0]["name"] == "client-copy"
     assert resources[0]["auth"] == "env"
     assert resources[0]["kwargs"] == {}
     assert resources[0]["init"] is True
