@@ -274,7 +274,20 @@ class MetaManagerHandler(APIHandler):
                 self.log.warning("User not allowed to configure resources, ignoring")
             resources = self.fsconfig.resources
         else:
-            client_resources = body["resources"]
+            # auth modes are only honored from admin config, since "env"
+            # substitutes server environment variables into the url. A client
+            # resource matching an admin resource gets the admin definition
+            # (including its kwargs); any other client resource uses "ask".
+            admin_resources = {(r["url"], r.get("type", "fsspec")): r for r in self.fsconfig.resources}
+            client_resources = []
+            for resource in body["resources"]:
+                if isinstance(resource, dict):
+                    admin_resource = admin_resources.get((resource.get("url"), resource.get("type", "fsspec")))
+                    if admin_resource is None:
+                        resource = {**resource, "auth": "ask"}
+                    else:
+                        resource = {**resource, "auth": "ask", "kwargs": {}, **admin_resource}
+                client_resources.append(resource)
             valid_resources = list(filter(self._validate_resource, client_resources))
             if "_addServerside" in options and options["_addServerside"]:
                 resources = list((*self.fsconfig.resources, *valid_resources))

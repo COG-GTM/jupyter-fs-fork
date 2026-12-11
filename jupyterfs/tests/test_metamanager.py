@@ -183,3 +183,41 @@ async def test_basic_sanity_check(tmp_path, jp_fetch, jp_server_config):
     cc = ContentsClient(jp_fetch)
     resources = await cc.get("/")
     assert resources["type"] == "directory"
+
+
+@pytest.mark.parametrize("base_config", [base_config, sync_base_config])
+@pytest.mark.parametrize("our_config", [{}])
+@pytest.mark.parametrize("fs", ["local", "osfs"])
+async def test_client_env_auth_ignored(tmp_path, jp_fetch, jp_server_config, fs, monkeypatch):
+    monkeypatch.setenv("JUPYTERFS_TEST_SECRET", tmp_path.as_posix())
+    cc = ContentsClient(jp_fetch)
+    resources = await cc.set_resources([{"name": "client-env", "url": f"{fs}://{{{{JUPYTERFS_TEST_SECRET}}}}", "auth": "env"}])
+    assert len(resources) == 1
+    assert resources[0]["auth"] == "ask"
+    assert resources[0]["init"] is False
+    assert resources[0]["missingTokens"] == ["JUPYTERFS_TEST_SECRET"]
+
+
+@pytest.mark.parametrize("base_config", [base_config, sync_base_config])
+@pytest.mark.parametrize("fs", ["local", "osfs"])
+@pytest.mark.parametrize(
+    "our_config",
+    [
+        {
+            "JupyterFs": {
+                "resources": [{"name": "admin-env", "url": f"{fs}://{{{{JUPYTERFS_TEST_SECRET}}}}", "auth": "env"} for fs in ("local", "osfs")]
+            }
+        }
+    ],
+)
+async def test_admin_env_auth_honored(tmp_path, jp_fetch, jp_server_config, fs, monkeypatch):
+    monkeypatch.setenv("JUPYTERFS_TEST_SECRET", tmp_path.as_posix())
+    cc = ContentsClient(jp_fetch)
+    resources = await cc.set_resources(
+        [{"name": "client-copy", "url": f"{fs}://{{{{JUPYTERFS_TEST_SECRET}}}}", "auth": "none", "kwargs": {"client": True}}]
+    )
+    assert len(resources) == 1
+    assert resources[0]["name"] == "admin-env"
+    assert resources[0]["auth"] == "env"
+    assert resources[0]["kwargs"] == {}
+    assert resources[0]["init"] is True
