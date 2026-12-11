@@ -59,7 +59,7 @@
           "type": "string"
         },
         "auth": {
-          "description": "Given any template {{VARS}} in the url, 'ask' (default) to open a dialog box asking for credentials, `env` to pick up credentials from the server's environment variables, or `none`.",
+          "description": "Given any template {{VARS}} in the url, 'ask' (default) to open a dialog box asking for credentials, `env` to pick up credentials from the server's environment variables, or `none`. `env` and `none` are only honored for resources also defined in the server config; other resources always use 'ask'.",
           "type": "string",
           "enum": ["ask", "env", "none"],
           "default": "ask"
