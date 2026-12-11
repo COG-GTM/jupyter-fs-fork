@@ -292,8 +292,7 @@ class MetaManagerHandler(APIHandler):
                             **resource,
                             "auth": "ask",
                             "kwargs": {},
-                            **admin_resource,
-                            **{k: resource[k] for k in ("name", "preferredDir") if k in resource},
+                            **{k: v for k, v in admin_resource.items() if k not in ("name", "preferredDir")},
                         }
                         if resource["auth"] in ("env", "none"):
                             resource.pop("tokenDict", None)
