@@ -59,7 +59,9 @@ cat <<EOT > "${SERVERAPP_SETTINGS_JSON}"
     "resources": [
       {
         "name": "osfs-here",
-        "url": "osfs://${WORKSPACE_FOLDER}"
+        "url": "osfs://${WORKSPACE_FOLDER}",
+        "type": "pyfs",
+        "auth": "none"
       }
     ]
   }
