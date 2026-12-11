@@ -49,7 +49,7 @@ Add the following to your `jupyter_server_config.json`:
 }
 ```
 
-Resources can then be added via the `Settings -> Settings Editor`.
+Resources can then be added via the `Settings -> Settings Editor`, once an admin has enabled user-supplied resources (see [User-supplied resources](#user-supplied-resources)).
 
 ![](https://raw.githubusercontent.com/jpmorganchase/jupyter-fs/main/docs/img/settings.png)
 
@@ -208,7 +208,23 @@ ALternatively, you can add resource specifications alongside the basic `jupyter-
 }
 ```
 
-Any filesystem resources specified in any server-side config file will be merged with the resources given in a user's settings.
+If an admin has enabled user-supplied resources (see below), any filesystem resources specified in any server-side config file will be merged with the user's resources that pass validation.
+
+### User-supplied resources
+
+By default, `jupyter-fs` only mounts the resources defined in the server-side config. Resources a user adds in their settings are ignored, because each one is mounted with the permissions and network access of the server process (for example, `osfs:///` exposes the whole server filesystem and an `http://` url makes the server send requests to any host).
+
+To let users add their own resources, an admin must set `allow_user_resources` and list the allowed resource urls in `resource_validators`. Each entry is a regular expression that must match the whole url. A user-supplied resource is only mounted if at least one validator matches it; if `resource_validators` is empty, every user-supplied resource is rejected.
+
+```python
+c.JupyterFs.allow_user_resources = True
+c.JupyterFs.resource_validators = [
+    r"osfs:///srv/shared/[A-Za-z0-9_-]+",
+    r"s3://my-team-bucket(/.*)?",
+]
+```
+
+Keep the validators as narrow as possible: anchor the scheme and host, and do not allow internal or link-local hosts (such as `169.254.169.254`).
 
 ## Development
 

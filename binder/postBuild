@@ -13,23 +13,25 @@ cat > ~/.jupyter/jupyter_server_config.json <<'EOF'
 {
   "ServerApp": {
     "contents_manager_class": "jupyterfs.metamanager.MetaManager"
+  },
+  "JupyterFs": {
+    "resources": [
+      {
+        "name": "Home",
+        "url": "file:///home/jovyan",
+        "type": "fsspec"
+      }
+    ]
   }
 }
 EOF
 
-# Pre-configure jupyter-fs with a local filesystem resource for the demo
+# jupyter-fs user settings for the demo
 SETTINGS_DIR="${HOME}/.jupyter/lab/user-settings"
 PLUGIN_DIR="${SETTINGS_DIR}/jupyter-fs"
 mkdir -p "${PLUGIN_DIR}"
 cat > "${PLUGIN_DIR}/plugin.jupyterlab-settings" <<'EOF'
 {
-  "resources": [
-    {
-      "name": "Home",
-      "url": "file:///home/jovyan",
-      "type": "fsspec"
-    }
-  ],
   "options": {
     "verbose": true
   },

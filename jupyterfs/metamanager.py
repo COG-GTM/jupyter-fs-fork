@@ -231,18 +231,14 @@ class MetaManagerHandler(APIHandler):
         self._jupyterfsConfig
 
     def _validate_resource(self, resource):
-        if self.fsconfig.resource_validators:
-            for validator in self.fsconfig.resource_validators:
-                if re.fullmatch(validator, resource["url"]) is not None:
-                    break
-            else:
-                self.log.warning(
-                    "Resource failed validation: %r vs %r",
-                    resource["url"],
-                    self.fsconfig.resource_validators,
-                )
-                return False
-        return True
+        if not self.fsconfig.resource_validators:
+            self.log.warning("User resource rejected: no resource_validators configured")
+            return False
+        for validator in self.fsconfig.resource_validators:
+            if re.fullmatch(validator, resource["url"]) is not None:
+                return True
+        self.log.warning("User resource failed validation against %r", self.fsconfig.resource_validators)
+        return False
 
     @web.authenticated
     async def get(self):
@@ -275,6 +271,9 @@ class MetaManagerHandler(APIHandler):
             resources = self.fsconfig.resources
         else:
             client_resources = body["resources"]
+            for resource in client_resources:
+                if not isinstance(resource, dict):
+                    raise web.HTTPError(400, f"Resources must be a list of dicts, got: {type(resource).__name__}")
             valid_resources = list(filter(self._validate_resource, client_resources))
             if "_addServerside" in options and options["_addServerside"]:
                 resources = list((*self.fsconfig.resources, *valid_resources))

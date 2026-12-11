@@ -54,6 +54,16 @@ cat <<EOT > "${SERVERAPP_SETTINGS_JSON}"
 {
   "ServerApp": {
     "contents_manager_class": "jupyterfs.metamanager.MetaManager"
+  },
+  "JupyterFs": {
+    "resources": [
+      {
+        "name": "osfs-here",
+        "url": "osfs://${WORKSPACE_FOLDER}",
+        "type": "pyfs",
+        "auth": "none"
+      }
+    ]
   }
 }
 EOT
@@ -65,12 +75,6 @@ PLUGIN_SETTINGS="${JUPYTERLAB_SETTINGS_DIR}/jupyter-fs/plugin.jupyterlab-setting
 mkdir -p $(dirname $PLUGIN_SETTINGS)
 cat <<EOT > "${PLUGIN_SETTINGS}"
 {
-  "resources": [
-    {
-      "name": "osfs-here",
-      "url": "osfs://${WORKSPACE_FOLDER}"
-    }
-  ],
   "options": {
     "verbose": true
   },

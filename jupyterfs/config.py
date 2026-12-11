@@ -30,15 +30,21 @@ class JupyterFs(Configurable):
     )
 
     allow_user_resources = Bool(
-        default_value=True,
+        default_value=False,
         config=True,
-        help=_i18n("whether to allow users to configure resources via settings"),
+        help=_i18n(
+            "whether to allow users to configure resources via settings. "
+            "User resources are only accepted if their URL matches one of `resource_validators`"
+        ),
     )
 
     resource_validators = List(
         config=True,
         trait=Unicode(),
-        help=_i18n("regular expressions to match against resource URLs. At least one must match"),
+        help=_i18n(
+            "regular expressions to match against user-supplied resource URLs. At least one must match. "
+            "If empty, all user-supplied resources are rejected"
+        ),
     )
 
     surface_init_errors = Bool(
