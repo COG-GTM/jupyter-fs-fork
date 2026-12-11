@@ -232,10 +232,7 @@ class MetaManagerHandler(APIHandler):
 
     def _validate_resource(self, resource):
         if not self.fsconfig.resource_validators:
-            self.log.warning(
-                "User resource rejected: no resource_validators configured: %r",
-                resource["url"],
-            )
+            self.log.warning("User resource rejected: no resource_validators configured")
             return False
         for validator in self.fsconfig.resource_validators:
             if re.fullmatch(validator, resource["url"]) is not None:
