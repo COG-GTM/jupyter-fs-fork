@@ -80,6 +80,36 @@ async def test_client_creation_disallowed(tmp_path, jp_fetch, jp_server_config, 
 
 
 @pytest.mark.parametrize("base_config", [base_config, sync_base_config])
+@pytest.mark.parametrize(
+    "our_config",
+    [
+        {},
+        {"JupyterFs": {"allow_user_resources": True}},
+        {"JupyterFs": {"allow_user_resources": True, "resource_validators": []}},
+    ],
+)
+@pytest.mark.parametrize(
+    "url",
+    [
+        "osfs:///",
+        "local:///",
+        "http://169.254.169.254/latest/meta-data/",
+        "smb://internal-host/share",
+    ],
+)
+async def test_client_creation_rejected_without_validators(tmp_path, jp_fetch, jp_server_config, url):
+    cc = ContentsClient(jp_fetch)
+    resources = await cc.set_resources(
+        [
+            {"name": "user-fs", "url": url},
+            {"name": "user-fsspec", "url": url, "type": "fsspec"},
+            {"name": "user-tmp", "url": f"osfs://{tmp_path.as_posix()}"},
+        ]
+    )
+    assert resources == []
+
+
+@pytest.mark.parametrize("base_config", [base_config, sync_base_config])
 @pytest.mark.parametrize("our_config", [deny_client_config])
 @pytest.mark.parametrize("tmp_osfs_resource", [True])
 @pytest.mark.parametrize("fs", ["local", "osfs"])
@@ -96,11 +126,12 @@ async def test_client_creation_disallowed_retains_server_config(tmp_path, jp_fet
     [
         {
             "JupyterFs": {
+                "allow_user_resources": True,
                 "resource_validators": [
                     r"osfs://.*/test-valid-A.*",
                     r"local://.*/test-valid-A.*",
                     r".*://.*/test-valid-B",
-                ]
+                ],
             }
         }
     ],
@@ -152,12 +183,13 @@ async def test_resource_validators(tmp_path, jp_fetch, jp_server_config, fs):
     [
         {
             "JupyterFs": {
+                "allow_user_resources": True,
                 "resource_validators": [
                     r"osfs://([^@]*|[^:]*[:][@].*)",  # no auth, or at least no password
                     r"osfs://",  # sanity check that this doesn't change the result
                     r"local://([^@]*|[^:]*[:][@].*)",  # no auth, or at least no password
                     r"local://",  # sanity check that this doesn't change the result
-                ]
+                ],
             }
         }
     ],

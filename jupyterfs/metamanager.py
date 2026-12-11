@@ -231,18 +231,21 @@ class MetaManagerHandler(APIHandler):
         self._jupyterfsConfig
 
     def _validate_resource(self, resource):
-        if self.fsconfig.resource_validators:
-            for validator in self.fsconfig.resource_validators:
-                if re.fullmatch(validator, resource["url"]) is not None:
-                    break
-            else:
-                self.log.warning(
-                    "Resource failed validation: %r vs %r",
-                    resource["url"],
-                    self.fsconfig.resource_validators,
-                )
-                return False
-        return True
+        if not self.fsconfig.resource_validators:
+            self.log.warning(
+                "User resource rejected: no resource_validators configured: %r",
+                resource["url"],
+            )
+            return False
+        for validator in self.fsconfig.resource_validators:
+            if re.fullmatch(validator, resource["url"]) is not None:
+                return True
+        self.log.warning(
+            "Resource failed validation: %r vs %r",
+            resource["url"],
+            self.fsconfig.resource_validators,
+        )
+        return False
 
     @web.authenticated
     async def get(self):
