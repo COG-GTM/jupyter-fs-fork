@@ -210,12 +210,14 @@ async def test_client_env_auth_ignored(tmp_path, jp_fetch, jp_server_config, fs,
         }
     ],
 )
-async def test_admin_env_auth_honored(tmp_path, jp_fetch, jp_server_config, fs, monkeypatch):
+@pytest.mark.parametrize("client_type", [None, "fsspec", "bogus", ["fsspec"]])
+async def test_admin_env_auth_honored(tmp_path, jp_fetch, jp_server_config, fs, client_type, monkeypatch):
     monkeypatch.setenv("JUPYTERFS_TEST_SECRET", tmp_path.as_posix())
     cc = ContentsClient(jp_fetch)
-    resources = await cc.set_resources(
-        [{"name": "client-copy", "url": f"{fs}://{{{{JUPYTERFS_TEST_SECRET}}}}", "auth": "none", "kwargs": {"client": True}}]
-    )
+    client_resource = {"name": "client-copy", "url": f"{fs}://{{{{JUPYTERFS_TEST_SECRET}}}}", "auth": "none", "kwargs": {"client": True}}
+    if client_type is not None:
+        client_resource["type"] = client_type
+    resources = await cc.set_resources([client_resource])
     assert len(resources) == 1
     assert resources[0]["name"] == "admin-env"
     assert resources[0]["auth"] == "env"

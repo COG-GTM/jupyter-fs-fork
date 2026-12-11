@@ -278,11 +278,12 @@ class MetaManagerHandler(APIHandler):
             # substitutes server environment variables into the url. A client
             # resource matching an admin resource gets the admin definition
             # (including its kwargs); any other client resource uses "ask".
-            admin_resources = {(r["url"], r.get("type", "fsspec")): r for r in self.fsconfig.resources}
+            admin_resources = {(r["url"], r["type"] if r.get("type") in ("pyfs", "fsspec") else "fsspec"): r for r in self.fsconfig.resources}
             client_resources = []
             for resource in body["resources"]:
                 if isinstance(resource, dict):
-                    admin_resource = admin_resources.get((resource.get("url"), resource.get("type", "fsspec")))
+                    resource_type = resource["type"] if resource.get("type") in ("pyfs", "fsspec") else "fsspec"
+                    admin_resource = admin_resources.get((resource.get("url"), resource_type))
                     if admin_resource is None:
                         resource = {**resource, "auth": "ask"}
                     else:
