@@ -208,7 +208,7 @@ ALternatively, you can add resource specifications alongside the basic `jupyter-
 }
 ```
 
-Any filesystem resources specified in any server-side config file will be merged with the resources given in a user's settings.
+If an admin has enabled user-supplied resources (see below), any filesystem resources specified in any server-side config file will be merged with the user's resources that pass validation.
 
 ### User-supplied resources
 
@@ -219,7 +219,7 @@ To let users add their own resources, an admin must set `allow_user_resources` a
 ```python
 c.JupyterFs.allow_user_resources = True
 c.JupyterFs.resource_validators = [
-    r"osfs:///srv/shared/[^/.][^/]*",
+    r"osfs:///srv/shared/[A-Za-z0-9_-]+",
     r"s3://my-team-bucket(/.*)?",
 ]
 ```
