@@ -277,8 +277,8 @@ class MetaManagerHandler(APIHandler):
             # auth modes are only honored from admin config, since "env"
             # substitutes server environment variables into the url. A client
             # resource matching an admin resource gets the admin definition
-            # (including its kwargs) under its own name; any other client
-            # resource uses "ask".
+            # (including its kwargs) but keeps its name and preferredDir; any
+            # other client resource uses "ask".
             admin_resources = {(r["url"], r["type"] if r.get("type") in ("pyfs", "fsspec") else "fsspec"): r for r in self.fsconfig.resources}
             client_resources = []
             for resource in body["resources"]:
@@ -293,7 +293,7 @@ class MetaManagerHandler(APIHandler):
                             "auth": "ask",
                             "kwargs": {},
                             **admin_resource,
-                            **({"name": resource["name"]} if "name" in resource else {}),
+                            **{k: resource[k] for k in ("name", "preferredDir") if k in resource},
                         }
                         if resource["auth"] in ("env", "none"):
                             resource.pop("tokenDict", None)
