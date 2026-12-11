@@ -275,6 +275,9 @@ class MetaManagerHandler(APIHandler):
             resources = self.fsconfig.resources
         else:
             client_resources = body["resources"]
+            for resource in client_resources:
+                if not isinstance(resource, dict):
+                    raise web.HTTPError(400, f"Resources must be a list of dicts, got: {resource}")
             valid_resources = list(filter(self._validate_resource, client_resources))
             if "_addServerside" in options and options["_addServerside"]:
                 resources = list((*self.fsconfig.resources, *valid_resources))
