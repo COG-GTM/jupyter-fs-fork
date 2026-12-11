@@ -84,6 +84,7 @@ async def test_client_creation_disallowed(tmp_path, jp_fetch, jp_server_config, 
     "our_config",
     [
         {},
+        {"JupyterFs": {"resource_validators": [".*"]}},
         {"JupyterFs": {"allow_user_resources": True}},
         {"JupyterFs": {"allow_user_resources": True, "resource_validators": []}},
     ],
@@ -97,7 +98,7 @@ async def test_client_creation_disallowed(tmp_path, jp_fetch, jp_server_config, 
         "smb://internal-host/share",
     ],
 )
-async def test_client_creation_rejected_without_validators(tmp_path, jp_fetch, jp_server_config, url):
+async def test_client_creation_rejected_unless_allowed_and_validated(tmp_path, jp_fetch, jp_server_config, url):
     cc = ContentsClient(jp_fetch)
     resources = await cc.set_resources(
         [
